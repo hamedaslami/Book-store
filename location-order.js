@@ -4,27 +4,32 @@ document.addEventListener("click", (event) => {
 
   event.preventDefault();
   const originalUrl = link.href;
-  const whatsappWindow = window.open("about:blank", "_blank");
-  const openWhatsApp = (url) => {
-    if (whatsappWindow) whatsappWindow.location.href = url;
-    else window.open(url, "_blank", "noopener,noreferrer");
+  let navigated = false;
+  const goToWhatsApp = (url) => {
+    if (navigated) return;
+    navigated = true;
+    window.location.assign(url);
   };
 
   if (!navigator.geolocation) {
-    openWhatsApp(originalUrl);
+    goToWhatsApp(originalUrl);
     return;
   }
 
+  const fallbackTimer = window.setTimeout(() => goToWhatsApp(originalUrl), 6000);
   navigator.geolocation.getCurrentPosition(
     ({ coords }) => {
+      window.clearTimeout(fallbackTimer);
       const orderUrl = new URL(originalUrl);
       const message = orderUrl.searchParams.get("text") || "سلام، می‌خواهم این کتاب را سفارش بدهم.";
-      const cleanMessage = message.replace(/\n?لطفاً موقعیت مکانی‌تان را هم در واتساپ ارسال کنید\.?/g, "").trim();
       const mapLink = `https://www.google.com/maps?q=${coords.latitude},${coords.longitude}`;
-      orderUrl.searchParams.set("text", `${cleanMessage}\nموقعیت مکانی: ${mapLink}`);
-      openWhatsApp(orderUrl.toString());
+      orderUrl.searchParams.set("text", `${message.trim()}\nموقعیت مکانی: ${mapLink}`);
+      goToWhatsApp(orderUrl.toString());
     },
-    () => openWhatsApp(originalUrl),
-    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    () => {
+      window.clearTimeout(fallbackTimer);
+      goToWhatsApp(originalUrl);
+    },
+    { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
   );
 });
